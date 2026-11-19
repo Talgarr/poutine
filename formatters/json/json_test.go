@@ -64,3 +64,29 @@ func TestLegacyMetadataOmitsData(t *testing.T) {
 	require.NoError(t, err)
 	require.JSONEq(t, `{"job":"build"}`, string(encoded))
 }
+
+func TestCatalogueEvidenceKeepsOnlyReachableRecords(t *testing.T) {
+	ctx := context.Background()
+	engine, err := opa.NewOpa(ctx, &models.Config{DisableBuiltinRules: true})
+	require.NoError(t, err)
+	var report results.FindingsResult
+	err = engine.Eval(ctx, `data.poutine.queries.findings.result with data.rules as {
+		"visible": {"rule": {"id": "visible", "level": "warning"}, "results": [
+			{"rule_id": "visible", "purl": "package", "meta": {"data": {"evidence_refs": ["kept"]}}}
+		]},
+		"hidden": {"rule": {"id": "hidden", "level": "error"}, "results": [
+			{"rule_id": "hidden", "purl": "package", "meta": {"data": {"evidence_refs": ["pruned"]}}}
+		]},
+		"__pkgsupply_evidence": {"rule": {"id": "__pkgsupply_evidence", "level": "note"}, "results": [
+			{"rule_id": "__pkgsupply_evidence", "purl": "package", "meta": {"data": {"evidence_id": "kept", "payload": {"entry_point_ref": "shared"}}}},
+			{"rule_id": "__pkgsupply_evidence", "purl": "package", "meta": {"data": {"evidence_id": "shared", "payload": {}}}},
+			{"rule_id": "__pkgsupply_evidence", "purl": "package", "meta": {"data": {"evidence_id": "pruned", "payload": {}}}}
+		]}
+	} with data.config.skip as [{"level": ["error"]}]`, nil, &report)
+	require.NoError(t, err)
+	require.Len(t, report.Findings, 3)
+	for _, finding := range report.Findings {
+		require.NotEqual(t, "hidden", finding.RuleId)
+		require.NotContains(t, string(finding.Meta.Data), "pruned")
+	}
+}

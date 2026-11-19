@@ -47,6 +47,35 @@ func TestGithubWorkflowsNotFound(t *testing.T) {
 
 	assert.Nil(t, err)
 	assert.Equal(t, 0, len(workflows))
+	assert.Empty(t, pkgInsights.WorkflowParseErrors)
+}
+
+func TestGithubWorkflowInventorySeparatesParseErrors(t *testing.T) {
+	p := NewGithubActionWorkflowParser()
+	pkgInsights := &models.PackageInsights{}
+	require.NoError(t, p.ParseFromMemory([]byte("on: ["), ".github/workflows/syntax.yml", pkgInsights))
+	require.NoError(t, p.ParseFromMemory([]byte("name: Invalid\non: [{}]\njobs: {build: {runs-on: ubuntu-latest}}"), ".github/workflows/invalid.yml", pkgInsights))
+	require.NoError(t, p.ParseFromMemory([]byte(`
+name: CI
+on: [push, pull_request]
+jobs:
+  build:
+    steps:
+      - uses: [invalid]
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+`), ".github/workflows/ci.yml", pkgInsights))
+
+	assert.Equal(t, []models.WorkflowParseError{
+		{Path: ".github/workflows/syntax.yml", Reason: "yaml_decode_error"},
+		{Path: ".github/workflows/invalid.yml", Name: "Invalid", Reason: "missing_jobs_or_events"},
+	}, pkgInsights.WorkflowParseErrors)
+	require.Len(t, pkgInsights.GithubActionsWorkflows, 1)
+	workflow := pkgInsights.GithubActionsWorkflows[0]
+	require.Len(t, workflow.Jobs, 1)
+	require.Len(t, workflow.Jobs[0].Steps, 1)
+	assert.Equal(t, "${{ github.event.pull_request.head.sha }}", workflow.Jobs[0].Steps[0].WithRef)
 }
 
 // TestGithubWorkflowMalformedNotDropped verifies that a workflow containing a

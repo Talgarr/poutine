@@ -27,6 +27,7 @@ type ConfigInclude struct {
 type Config struct {
 	Skip                []ConfigSkip                      `json:"skip"`
 	AllowedRules        []string                          `json:"allowed_rules"`
+	DisableBuiltinRules bool                              `json:"disable_builtin_rules,omitempty"`
 	Include             []ConfigInclude                   `json:"include"`
 	IgnoreForks         bool                              `json:"ignore_forks"`
 	ExcludeRepos        []string                          `json:"exclude_repos,omitempty"`

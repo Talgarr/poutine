@@ -98,16 +98,20 @@ func (p *GithubActionWorkflowParser) Parse(filePath string, scanningPath string,
 
 func (p *GithubActionWorkflowParser) ParseFromMemory(data []byte, filePath string, pkgInsights *models.PackageInsights) error {
 	workflow := models.GithubActionsWorkflow{Path: filePath}
-	err := yaml.Unmarshal(data, &workflow)
-	if err != nil {
+	var reason string
+	if err := yaml.Unmarshal(data, &workflow); err != nil {
 		log.Debug().Err(err).Str("file", filePath).Msg("failed to unmarshal yaml file")
-		return nil
-	}
-
-	if workflow.IsValid() {
+		reason = "yaml_decode_error"
+	} else if workflow.IsValid() {
 		pkgInsights.GithubActionsWorkflows = append(pkgInsights.GithubActionsWorkflows, workflow)
 	} else {
 		log.Debug().Str("file", filePath).Msg("failed to parse github actions workflow")
+		reason = "missing_jobs_or_events"
+	}
+	if reason != "" {
+		pkgInsights.WorkflowParseErrors = append(pkgInsights.WorkflowParseErrors, models.WorkflowParseError{
+			Path: filePath, Name: workflow.Name, Reason: reason,
+		})
 	}
 
 	return nil

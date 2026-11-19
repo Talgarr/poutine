@@ -9,6 +9,28 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+func TestGithubActionsDeclaredCacheMode(t *testing.T) {
+	var workflow GithubActionsWorkflow
+	require.NoError(t, yaml.Unmarshal([]byte(`on: push
+cache-mode: read
+jobs:
+  explicit:
+    cache-mode: ''
+  omitted: {}
+`), &workflow))
+	require.Len(t, workflow.Jobs, 2)
+	encoded, err := json.Marshal(workflow)
+	require.NoError(t, err)
+	var parsed struct {
+		CacheMode string                       `json:"cache_mode"`
+		Jobs      []map[string]json.RawMessage `json:"jobs"`
+	}
+	require.NoError(t, json.Unmarshal(encoded, &parsed))
+	require.Equal(t, "read", parsed.CacheMode)
+	require.Equal(t, json.RawMessage(`""`), parsed.Jobs[0]["cache_mode"])
+	require.NotContains(t, parsed.Jobs[1], "cache_mode")
+}
+
 func TestGithubActionsWorkflowJobs(t *testing.T) {
 	tests := []struct {
 		Name     string

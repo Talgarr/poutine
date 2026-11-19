@@ -37,6 +37,7 @@ type Opa struct {
 	Store               storage.Store
 	LoadPaths           []string
 	customEmbeddedRules []embeddedSource
+	disableBuiltinRules bool
 }
 
 func NewOpa(ctx context.Context, config *models.Config) (*Opa, error) {
@@ -112,6 +113,7 @@ func (o *Opa) Print(ctx print.Context, s string) error {
 }
 
 func (o *Opa) WithConfig(ctx context.Context, config *models.Config) error {
+	o.disableBuiltinRules = config.DisableBuiltinRules
 	o.LoadPaths = make([]string, 0)
 	for _, include := range config.Include {
 		for _, path := range include.Path {
@@ -151,8 +153,14 @@ func (o *Opa) Compile(ctx context.Context, skip []string, allowed []string) erro
 
 	// Load Poutine's built-in rules
 	err := fs.WalkDir(regoFs, "rego", func(path string, d fs.DirEntry, err error) error {
-		if d.IsDir() {
+		if err != nil {
 			return err
+		}
+		if d.IsDir() {
+			if o.disableBuiltinRules && path == "rego/rules" {
+				return fs.SkipDir
+			}
+			return nil
 		}
 
 		if skipRule(path, skip, allowed) {

@@ -174,6 +174,13 @@ type GithubActionsJobEnvironment struct {
 	Url  string `json:"url,omitempty"`
 }
 
+type GithubActionsDefaults struct {
+	Run struct {
+		Shell            string `json:"shell,omitempty"`
+		WorkingDirectory string `json:"working_directory,omitempty" yaml:"working-directory"`
+	} `json:"run"`
+}
+
 type GithubActionsJobSecret struct {
 	Name  string `json:"name"`
 	Value string `json:"value"`
@@ -186,6 +193,8 @@ type GithubActionsJob struct {
 	Secrets           GithubActionsJobSecrets      `json:"secrets,omitempty"`
 	With              GithubActionsWith            `json:"with,omitempty"`
 	Permissions       GithubActionsPermissions     `json:"permissions"`
+	Defaults          *GithubActionsDefaults       `json:"defaults,omitempty"`
+	CacheMode         *string                      `json:"cache_mode,omitempty" yaml:"cache-mode"`
 	Needs             StringList                   `json:"needs,omitempty"`
 	If                string                       `json:"if,omitempty"`
 	RunsOn            GithubActionsJobRunsOn       `json:"runs_on" yaml:"runs-on"`
@@ -206,6 +215,8 @@ type GithubActionsWorkflow struct {
 	Name        string                   `json:"name"`
 	Events      GithubActionsEvents      `json:"events" yaml:"on"`
 	Permissions GithubActionsPermissions `json:"permissions"`
+	Defaults    *GithubActionsDefaults   `json:"defaults,omitempty"`
+	CacheMode   *string                  `json:"cache_mode,omitempty" yaml:"cache-mode"`
 	Env         GithubActionsEnvs        `json:"env,omitempty"`
 	Jobs        GithubActionsJobs        `json:"jobs"`
 }
@@ -248,7 +259,7 @@ func (o *GithubActionsJobs) UnmarshalYAML(node *yaml.Node) error {
 			switch key {
 			case "runs-on":
 				job.Lines["runs_on"] = value.Line
-			case "if":
+			case "if", "uses", "with", "needs":
 				job.Lines[key] = value.Line
 			}
 		}
@@ -304,11 +315,16 @@ func (o *GithubActionsEvents) UnmarshalYAML(node *yaml.Node) error {
 	switch node.Kind {
 	case yaml.ScalarNode:
 		// on: push
-		*o = GithubActionsEvents{{Name: node.Value}}
+		if node.Tag == "!!str" && node.Value != "" {
+			*o = GithubActionsEvents{{Name: node.Value}}
+		}
 	case yaml.SequenceNode:
 		// on: [push]
 		*o = make(GithubActionsEvents, 0, len(node.Content))
 		for _, item := range node.Content {
+			if item.Kind != yaml.ScalarNode || item.Tag != "!!str" || item.Value == "" {
+				continue
+			}
 			*o = append(*o, GithubActionsEvent{Name: item.Value})
 		}
 	case yaml.MappingNode:
