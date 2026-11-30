@@ -563,6 +563,25 @@ func TestNewOpaWithEmbeddedRules(t *testing.T) {
 	assert.NotNil(t, builtinRule)
 }
 
+func TestDisableBuiltinRulesRetainsCustomRulesAndSharedLibrary(t *testing.T) {
+	ctx := t.Context()
+	o, err := NewOpaWithEmbeddedRules(ctx, &models.Config{DisableBuiltinRules: true}, testEmbeddedRules)
+	require.NoError(t, err)
+
+	var report results.FindingsResult
+	require.NoError(t, o.Eval(ctx, "data.poutine.queries.findings.result", nil, &report))
+	require.Empty(t, report.Findings)
+	require.Empty(t, report.Rules)
+
+	var title string
+	require.NoError(t, o.Eval(ctx, "data.custom.rule.title", nil, &title))
+	require.Equal(t, "Custom Test Rule", title)
+
+	var hosted bool
+	require.NoError(t, o.Eval(ctx, `utils.job_uses_self_hosted_runner({"runs_on": ["self-hosted"]})`, nil, &hosted))
+	require.True(t, hosted)
+}
+
 func TestEmbeddedRulesWithSkipAndAllowed(t *testing.T) {
 	ctx := context.TODO()
 

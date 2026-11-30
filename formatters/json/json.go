@@ -1,6 +1,7 @@
 package json
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -115,8 +116,9 @@ func (f *Format) FormatWithPath(ctx context.Context, packages []*models.PackageI
 
 	// Add blobshas associations
 	var resultBlobshas map[string]any
-	err = json.Unmarshal(resultJsonStr, &resultBlobshas)
-	if err != nil {
+	decoder := json.NewDecoder(bytes.NewReader(resultJsonStr))
+	decoder.UseNumber()
+	if err := decoder.Decode(&resultBlobshas); err != nil {
 		return fmt.Errorf("error unmarshal rego output: %w", err)
 	}
 	resultBlobshas["blobshas"] = pathAssociations
