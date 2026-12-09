@@ -55,9 +55,11 @@ type PackageInsights struct {
 }
 
 type WorkflowParseError struct {
-	Path   string `json:"path"`
-	Name   string `json:"name,omitempty"`
-	Reason string `json:"reason"`
+	Message string `json:"message,omitempty"`
+	Line    int    `json:"line,omitempty"`
+	Path    string `json:"path"`
+	Name    string `json:"name,omitempty"`
+	Reason  string `json:"reason"`
 }
 
 func (p *PackageInsights) GetSourceGitRepoURI() string {

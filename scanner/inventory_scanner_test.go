@@ -67,10 +67,15 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
 `), ".github/workflows/ci.yml", pkgInsights))
 
+	diagnostics := append([]models.WorkflowParseError(nil), pkgInsights.WorkflowParseErrors...)
+	for i := range diagnostics {
+		diagnostics[i].Message = ""
+		diagnostics[i].Line = 0
+	}
 	assert.Equal(t, []models.WorkflowParseError{
 		{Path: ".github/workflows/syntax.yml", Reason: "yaml_decode_error"},
 		{Path: ".github/workflows/invalid.yml", Name: "Invalid", Reason: "missing_jobs_or_events"},
-	}, pkgInsights.WorkflowParseErrors)
+	}, diagnostics)
 	require.Len(t, pkgInsights.GithubActionsWorkflows, 1)
 	workflow := pkgInsights.GithubActionsWorkflows[0]
 	require.Len(t, workflow.Jobs, 1)
