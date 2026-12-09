@@ -100,6 +100,7 @@ type GithubActionsEnv struct {
 }
 
 type GithubActionsStep struct {
+	DeclarationIndex *int              `json:"declaration_index,omitempty" yaml:"-"`
 	ID               string            `json:"id,omitempty"`
 	Name             string            `json:"name,omitempty"`
 	If               string            `json:"if,omitempty"`
@@ -447,7 +448,7 @@ func (o *GithubActionsSteps) UnmarshalYAML(node *yaml.Node) error {
 		return nil
 	}
 
-	for _, item := range node.Content {
+	for index, item := range node.Content {
 		// flatten parallel steps
 		if p := mappingValue(item, "parallel"); p != nil {
 			var nested GithubActionsSteps
@@ -463,6 +464,7 @@ func (o *GithubActionsSteps) UnmarshalYAML(node *yaml.Node) error {
 		if err := item.Decode(&step); err != nil {
 			continue
 		}
+		step.DeclarationIndex = &index
 		*o = append(*o, step)
 	}
 

@@ -70,6 +70,7 @@ func (p *GithubActionsMetadataParser) ParseFromMemory(data []byte, filePath stri
 		pkgInsights.GithubActionsMetadata = append(pkgInsights.GithubActionsMetadata, meta)
 	} else {
 		log.Debug().Str("file", filePath).Msg("invalid GitHub Actions metadata")
+		pkgInsights.WorkflowParseErrors = append(pkgInsights.WorkflowParseErrors, models.WorkflowParseError{Path: filePath, Name: meta.Name, Reason: "missing_action_runtime", Message: "Poutine could not find action runtime", Line: 1})
 	}
 
 	return nil

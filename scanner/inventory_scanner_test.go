@@ -47,7 +47,10 @@ func TestGithubWorkflowsNotFound(t *testing.T) {
 
 	assert.Nil(t, err)
 	assert.Equal(t, 0, len(workflows))
-	assert.Empty(t, pkgInsights.WorkflowParseErrors)
+	require.Len(t, pkgInsights.WorkflowParseErrors, 1)
+	assert.Equal(t, "action.yaml", pkgInsights.WorkflowParseErrors[0].Path)
+	assert.Equal(t, "yaml_decode_error", pkgInsights.WorkflowParseErrors[0].Reason)
+	assert.Contains(t, pkgInsights.WorkflowParseErrors[0].Message, "GithubActionsMetadata")
 }
 
 func TestGithubWorkflowInventorySeparatesParseErrors(t *testing.T) {

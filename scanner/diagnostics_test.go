@@ -24,3 +24,12 @@ func TestLocalActionDiagnosticPreservesParserMessage(t *testing.T) {
 	require.Positive(t, pkg.WorkflowParseErrors[0].Line)
 	require.Empty(t, pkg.GithubActionsMetadata)
 }
+
+func TestLocalActionMissingRuntimeIsAParserDiagnostic(t *testing.T) {
+	var pkg models.PackageInsights
+	require.NoError(t, NewGithubActionsMetadataParser().ParseFromMemory([]byte("name: Unresolved\ninputs: {}\n"), "local/action.yml", &pkg))
+	require.Empty(t, pkg.GithubActionsMetadata)
+	require.Len(t, pkg.WorkflowParseErrors, 1)
+	require.Equal(t, "local/action.yml", pkg.WorkflowParseErrors[0].Path)
+	require.Contains(t, pkg.WorkflowParseErrors[0].Message, "runtime")
+}
